@@ -1,0 +1,55 @@
+:root {
+  --bg: #0b0d10;
+  --panel: #14171c;
+  --panel-2: #1a1e25;
+  --border: #262c36;
+  --text: #eef1f5;
+  --muted: #8b95a5;
+  --dim: #5c6573;
+  --live: #3b82f6;
+  --ok: #22c55e;
+  --warn: #f59e0b;
+  --over: #ef4444;
+  --c-audio: #34d399;
+  --c-video: #60a5fa;
+  --c-light: #fbbf24;
+  --c-other: #c4b5fd;
+  --font: "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: var(--font); -webkit-font-smoothing: antialiased; }
+body { overflow: hidden; user-select: none; }
+.num { font-variant-numeric: tabular-nums; }
+button, input, select { font: inherit; color: inherit; }
+
+/* Category colours for detail columns */
+.cat-audio { --cat: var(--c-audio); }
+.cat-video { --cat: var(--c-video); }
+.cat-light { --cat: var(--c-light); }
+.cat-other { --cat: var(--c-other); }
+
+.field { border-left: 4px solid var(--cat, var(--c-other)); background: var(--panel-2); border-radius: 6px; padding: 10px 14px; min-width: 0; }
+.field .label { font-size: 0.72em; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--cat, var(--muted)); margin-bottom: 4px; }
+.field .value { font-size: 1.15em; line-height: 1.3; overflow-wrap: anywhere; white-space: pre-wrap; }
+.field.blank .value { color: var(--dim); }
+
+.badge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 0.8em; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; background: var(--panel-2); color: var(--muted); border: 1px solid var(--border); }
+.badge.live { background: rgba(59,130,246,.15); color: #93c5fd; border-color: rgba(59,130,246,.5); }
+.badge.standby { background: rgba(245,158,11,.12); color: #fcd34d; border-color: rgba(245,158,11,.45); }
+.badge.ok { color: #86efac; border-color: rgba(34,197,94,.45); background: rgba(34,197,94,.1); }
+.badge.behind { color: #fca5a5; border-color: rgba(239,68,68,.5); background: rgba(239,68,68,.12); }
+.badge.ahead { color: #93c5fd; border-color: rgba(59,130,246,.45); background: rgba(59,130,246,.1); }
+
+.countdown { font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; line-height: 1; }
+.countdown.warn { color: var(--warn); }
+.countdown.over { color: var(--over); }
+.countdown.idle { color: var(--muted); }
+
+.clock { font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.clock .sec { color: var(--muted); font-weight: 600; }
+.clock .ap { font-size: 0.55em; color: var(--muted); margin-left: 4px; font-weight: 600; }
+
+@keyframes pulse { 50% { opacity: .55; } }
+.countdown.over { animation: pulse 1s steps(2, start) infinite; }

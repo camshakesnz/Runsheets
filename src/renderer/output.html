@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'">
+  <title>Runsheet Output</title>
+  <link rel="stylesheet" href="common.css">
+  <link rel="stylesheet" href="output.css">
+</head>
+<body>
+  <div class="out">
+    <div class="top">
+      <div class="top-left">
+        <span id="status" class="badge"></span>
+        <span id="pos" class="muted num"></span>
+        <span id="section" class="section"></span>
+      </div>
+      <div class="clock num" id="clock"></div>
+    </div>
+
+    <div id="waiting" class="waiting" hidden>Waiting for runsheet…</div>
+
+    <div id="body" class="body" hidden>
+      <div class="now">
+        <div class="now-left">
+          <div class="label-now">NOW <span id="sched" class="muted num"></span></div>
+          <h1 id="title" class="title"></h1>
+        </div>
+        <div class="now-right">
+          <div id="countdown" class="countdown"></div>
+          <div class="sub"><span id="countLabel" class="muted"></span> <span id="offset" class="badge"></span></div>
+        </div>
+      </div>
+      <div id="fields" class="fields"></div>
+
+      <div class="next">
+        <div class="label-next">NEXT</div>
+        <div id="nextList"></div>
+      </div>
+    </div>
+  </div>
+  <div class="hint" id="hint">Double-click or press F for full screen · Esc to exit</div>
+
+  <script src="../shared/timing.js"></script>
+  <script src="shared.js"></script>
+  <script src="output.js"></script>
+</body>
+</html>

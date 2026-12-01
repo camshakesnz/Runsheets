@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+  <title>Runsheet Display</title>
+  <link rel="stylesheet" href="common.css">
+  <link rel="stylesheet" href="operator.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">RUNSHEET</div>
+    <div class="source" id="source">
+      <span class="dot" id="sourceDot"></span>
+      <span id="sourceLabel">No runsheet loaded</span>
+      <span id="sourceMsg" class="muted"></span>
+    </div>
+    <select id="sheetSelect" class="sheet-select" title="Sheet" hidden></select>
+    <div class="actions">
+      <button id="btnOpen" title="Open Excel / CSV (Ctrl/Cmd+O)">Open File</button>
+      <button id="btnGoogle" title="Load a Google Sheet (Ctrl/Cmd+G)">Google Sheet</button>
+      <button id="btnReload" title="Reload (Ctrl/Cmd+R)">Reload</button>
+      <button id="btnOutput" class="primary" title="Pop out the output window (Ctrl/Cmd+Shift+O)">Output Window</button>
+      <button id="btnSettings" class="icon" title="Settings">⚙</button>
+    </div>
+    <div class="clock num" id="clock"></div>
+  </header>
+
+  <main class="layout">
+    <section class="stage">
+      <div id="empty" class="empty" hidden>
+        <h1>Load a runsheet</h1>
+        <p>Drop an Excel or CSV file anywhere on this window, or</p>
+        <div class="empty-actions">
+          <button id="emptyOpen" class="primary big">Open File…</button>
+        </div>
+        <form id="emptyGoogleForm" class="google-inline">
+          <input id="emptyGoogle" type="url" placeholder="Paste a Google Sheets link (shared as Anyone with the link can view)" spellcheck="false">
+          <button type="submit">Load</button>
+        </form>
+        <p class="muted small">First row with headings like Time, Length, Item is used as the column headings. Every other column shows as details.</p>
+        <p class="error" id="emptyError"></p>
+      </div>
+
+      <div id="nowWrap" hidden>
+        <div class="now">
+          <div class="now-meta">
+            <span id="nowStatus" class="badge"></span>
+            <span id="nowPos" class="muted num"></span>
+            <span id="nowSection" class="section"></span>
+            <span id="nowSched" class="muted num"></span>
+          </div>
+          <div class="now-main">
+            <h1 id="nowTitle" class="now-title"></h1>
+            <div class="now-timer">
+              <div id="countdown" class="countdown"></div>
+              <div class="timer-sub">
+                <span id="countLabel" class="muted"></span>
+                <span id="offset" class="badge"></span>
+              </div>
+            </div>
+          </div>
+          <div id="nowFields" class="fields"></div>
+        </div>
+
+        <div class="next-head">
+          <span>UP NEXT</span>
+          <span class="muted small">Space / → next · ← back · double-click a row to jump</span>
+        </div>
+        <div id="nextList" class="next-list"></div>
+      </div>
+    </section>
+
+    <aside class="sidebar">
+      <div class="side-head">
+        <span>RUNSHEET</span>
+        <span id="listCount" class="muted num"></span>
+      </div>
+      <div id="list" class="list"></div>
+    </aside>
+  </main>
+
+  <footer class="statusbar">
+    <span id="apiStatus" class="chip"></span>
+    <span id="compStatus" class="chip"></span>
+    <span id="warnings" class="chip warn" hidden></span>
+    <span class="spacer"></span>
+    <button id="btnRestart" class="link" title="Restart the current item's countdown from now">Restart timer</button>
+    <button id="btnReset" class="link" title="Back to standby on item 1">Reset show</button>
+  </footer>
+
+  <!-- Google Sheets dialog -->
+  <div class="modal" id="googleModal" hidden>
+    <form class="dialog" id="googleForm">
+      <h2>Load a Google Sheet</h2>
+      <p class="muted">Paste the sheet's link. It needs to be shared as <b>Anyone with the link can view</b> (or published to the web). Open the tab you want before copying the link so it includes that tab. The sheet is checked for changes every few seconds.</p>
+      <input id="googleLink" type="url" placeholder="https://docs.google.com/spreadsheets/d/…" spellcheck="false" required>
+      <p class="error" id="googleError"></p>
+      <div class="dialog-actions">
+        <button type="button" id="googleCancel">Cancel</button>
+        <button type="submit" class="primary" id="googleSubmit">Load</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Settings -->
+  <div class="drawer" id="settings" hidden>
+    <div class="drawer-head">
+      <h2>Settings</h2>
+      <button id="settingsClose" class="icon">✕</button>
+    </div>
+    <div class="drawer-body">
+      <section>
+        <h3>Columns</h3>
+        <p class="muted small">Pick which columns hold the time, length and item name if they weren't found automatically. Choose which detail columns show on each screen.</p>
+        <div class="roles">
+          <label>Time <select data-role="time"></select></label>
+          <label>Length <select data-role="length"></select></label>
+          <label>Item name <select data-role="title"></select></label>
+        </div>
+        <button id="rolesAuto" class="link small">Back to automatic</button>
+        <table class="cols">
+          <thead><tr><th>Column</th><th>Operator</th><th>Output</th></tr></thead>
+          <tbody id="colRows"></tbody>
+        </table>
+      </section>
+
+      <section>
+        <h3>Display</h3>
+        <label class="row">Upcoming items shown <select id="setUpcoming"><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
+        <label class="row">Countdown warning (seconds left) <input id="setWarn" type="number" min="0" max="900" step="5"></label>
+        <label class="row">Output text size <input id="setScale" type="range" min="0.6" max="1.8" step="0.05"> <span id="setScaleVal" class="num"></span></label>
+        <label class="row check"><input id="setFull" type="checkbox"> Output goes full screen on a second display</label>
+        <label class="row check"><input id="set24" type="checkbox"> 24-hour clock</label>
+        <label class="row">Google Sheet check interval (seconds) <input id="setPoll" type="number" min="3" max="300"></label>
+      </section>
+
+      <section>
+        <h3>Companion</h3>
+        <label class="row check"><input id="compEnabled" type="checkbox"> Send current/next item and countdown to Companion custom variables</label>
+        <label class="row">Companion address <input id="compHost" type="text" spellcheck="false"></label>
+        <label class="row">Companion port <input id="compPort" type="number" min="1" max="65535"></label>
+        <label class="row">Variable prefix <input id="compPrefix" type="text" spellcheck="false"></label>
+        <label class="row check"><input id="compDetails" type="checkbox"> Also send detail columns (audio, lighting etc.) for the current and next item</label>
+        <p class="muted small">Create these as custom variables in Companion (Variables → Custom Variables), then use them on buttons like <code>$(custom:rs_countdown)</code>.</p>
+        <div class="varlist" id="varList"></div>
+        <button id="copyVars" class="small">Copy variable names</button>
+        <p class="small" id="missingVars"></p>
+      </section>
+
+      <section>
+        <h3>HTTP control</h3>
+        <label class="row check"><input id="httpEnabled" type="checkbox"> Accept commands over HTTP (for Companion buttons)</label>
+        <label class="row">Port <input id="httpPort" type="number" min="1" max="65535"></label>
+        <p class="muted small">In Companion add a <b>Generic HTTP</b> connection with base URL <code id="baseUrl"></code>, then POST to <code>/api/go</code>, <code>/api/next</code>, <code>/api/prev</code>, <code>/api/goto/3</code>…</p>
+        <button id="apiHelp" class="small">Show all commands</button>
+      </section>
+
+      <section>
+        <h3>Template</h3>
+        <p class="muted small">The preferred runsheet layout: headings in row 1 (Time, Length (mins), Item, then any detail columns). A row with only one cell filled becomes a section divider.</p>
+        <button id="showTemplate" class="small">Show template file</button>
+      </section>
+    </div>
+  </div>
+
+  <div class="dropzone" id="dropzone" hidden><div>Drop to load runsheet</div></div>
+
+  <script src="../shared/timing.js"></script>
+  <script src="shared.js"></script>
+  <script src="operator.js"></script>
+</body>
+</html>

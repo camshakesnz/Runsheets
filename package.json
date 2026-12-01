@@ -1,0 +1,75 @@
+{
+  "name": "runsheet-display",
+  "productName": "Runsheet Display",
+  "version": "0.1.0",
+  "description": "Show-calling runsheet display: loads Excel/CSV/Google Sheets runsheets, shows current and upcoming items with clock, countdown and over/under. Controlled by keyboard or Bitfocus Companion.",
+  "main": "src/main/main.js",
+  "author": "Cameron Shakes <cameron@shakes.co.nz>",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.js",
+    "dist": "electron-builder",
+    "dist:win": "electron-builder --win",
+    "dist:mac": "electron-builder --mac"
+  },
+  "dependencies": {
+    "exceljs": "^4.4.0",
+    "jszip": "^3.10.2",
+    "papaparse": "^5.5.0"
+  },
+  "devDependencies": {
+    "electron": "^45.5.0",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "nz.co.shakes.runsheet",
+    "productName": "Runsheet Display",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "templates",
+        "to": "templates"
+      }
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "portable": {
+      "artifactName": "${productName}-${version}-portable.${ext}"
+    },
+    "mac": {
+      "category": "public.app-category.productivity",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "identity": "-",
+      "hardenedRuntime": false
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "camshakesnz",
+      "repo": "runsheets",
+      "releaseType": "draft"
+    }
+  }
+}
