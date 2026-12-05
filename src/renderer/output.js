@@ -43,7 +43,7 @@
   }
 
   function tick() {
-    const now = Date.now();
+    const now = api.now ? api.now() : Date.now();
     $('clock').innerHTML = clockHtml(now, st && st.settings.use24h);
     if (!st || !st.show.items.length) return;
     const snap = st.show;
@@ -69,6 +69,7 @@
   window.addEventListener('resize', () => {
     document.body.classList.toggle('fs', window.innerHeight >= screen.height - 2 && window.innerWidth >= screen.width - 2);
   });
+  if (api.web) document.querySelector('.hint').textContent = 'Double-click or press F for full screen';
   api.onState(s => { st = s; render(); });
   api.getState().then(s => { st = s; render(); });
   setInterval(tick, 200);

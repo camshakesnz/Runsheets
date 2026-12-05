@@ -8,7 +8,7 @@ A simple show-calling display for Windows and Mac. Load a runsheet from Excel, C
 - a countdown for the current item
 - how far ahead or behind schedule the show is running
 
-You can drive it from the keyboard, a presentation clicker or Bitfocus Companion.
+You can drive it from the keyboard, a presentation clicker or Bitfocus Companion. It can also follow ShowCue, and be viewed (and run) from an iPad browser.
 
 ## Features
 
@@ -21,6 +21,8 @@ You can drive it from the keyboard, a presentation clicker or Bitfocus Companion
   - Each item counts down its length. The countdown turns amber in the last 60 seconds and red when the item runs over.
   - The "behind/ahead" badge compares when each item actually started with its scheduled time, plus any overrun.
   - Missing times are worked out from the previous item's time + length. Missing lengths are worked out from the next item's time.
+- **ShowCue**: link runsheet items to ShowCue cues, and the runsheet jumps to the right item when you press GO in ShowCue. Links come from a Cue column in the sheet, from name matching, or from the Link Cues screen. See [docs/SHOWCUE.md](docs/SHOWCUE.md).
+- **iPad / browser**: open `http://<mac>:8800/remote` on any device on the network. Portrait shows current and next in detail. Landscape adds the running order. GO/Back buttons appear after you enter a PIN. See [docs/IPAD.md](docs/IPAD.md).
 - **Companion**: control the app over HTTP, and have it push the current item, next item, countdown and schedule offset into Companion custom variables for your buttons.
 
 ## Keys
@@ -45,6 +47,8 @@ Any layout with a heading row and one row per item will work. The **preferred** 
 | Time | Length (mins) | Item | Who | Audio | Video | Lighting | Notes |
 |---|---|---|---|---|---|---|---|
 | 4:30 PM | 15 | Stage Clear | Crew | BGM ready | Logo | Pre-show look | |
+
+You can add a **Cue** column (headed `Cue`, `Q` or `ShowCue`) with ShowCue cue numbers, e.g. `B06` or `B06, B07`. It links the item to those ShowCue cues.
 
 - A row with only one cell filled (e.g. `PRE-SHOW`) becomes a section divider.
 - Times can be real Excel times, formulas, or text like `4:30pm` or `16:30`.
@@ -92,7 +96,9 @@ src/main/       Electron main process
   sources.js    Excel/CSV loading + file watching, Google Sheets polling
   http-api.js   HTTP control API (port 8800)
   companion.js  pushes custom variables to Companion
+  showcue.js    listens to ShowCue's control connection (port 53001)
+  cuelink.js    links runsheet items to ShowCue cues, picks the item to follow
 src/shared/     timing maths used by both main and windows
-src/renderer/   operator and output windows (plain HTML/CSS/JS)
+src/renderer/   operator and output windows, and the iPad page (remote.html; web-api.js stands in for the app bridge in a browser)
 templates/      preferred runsheet layout
 ```

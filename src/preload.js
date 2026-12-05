@@ -15,6 +15,9 @@ contextBridge.exposeInMainWorld('runsheet', {
   variableNames: () => ipcRenderer.invoke('variable-names'),
   showTemplate: () => ipcRenderer.invoke('show-template'),
   openApiHelp: () => ipcRenderer.invoke('open-api-help'),
+  setCueLink: (itemId, refs) => ipcRenderer.invoke('set-cue-link', itemId, refs),
+  clearCueLinks: () => ipcRenderer.invoke('clear-cue-links'),
+  openUrl: url => ipcRenderer.invoke('open-url', url),
   // Drag-and-drop: get the real path of a dropped file
   pathForFile: file => (webUtils && webUtils.getPathForFile ? webUtils.getPathForFile(file) : file.path),
   platform: process.platform

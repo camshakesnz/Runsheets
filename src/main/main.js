@@ -2,6 +2,7 @@
 const { app, BrowserWindow, ipcMain, dialog, screen, Menu, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const os = require('os');
 
 const { parseGrid } = require('./parser');
 const { ShowState } = require('./state');
@@ -9,6 +10,8 @@ const { SourceManager } = require('./sources');
 const { HttpApi } = require('./http-api');
 const { CompanionPusher, buildVariables } = require('./companion');
 const Timing = require('../shared/timing');
+const { ShowCueLink } = require('./showcue');
+const { linkCues, itemForCue } = require('./cuelink');
 
 // ---------- Settings ----------
 
@@ -25,7 +28,11 @@ const DEFAULTS = {
   columns: {},        // column key -> { operator: bool, output: bool }
   roleOverrides: {},  // heading signature -> { time, length, title }
   sheetChoice: {},    // source key -> sheet name
-  lastSource: null
+  lastSource: null,
+  showcue: { enabled: false, host: '127.0.0.1', port: 53001, follow: true, allowBack: false, autoMatch: true },
+  cueLinks: {},       // source key -> { item id -> [{id, number}] } set on the Link screen
+  remotePin: '',      // PIN for GO/Back from browsers (iPad); empty = browsers can only view
+  overviewAhead: 6    // items after the current one in the iPad overview
 };
 
 let settingsPath;
@@ -35,7 +42,7 @@ function loadSettings() {
   settingsPath = path.join(app.getPath('userData'), 'settings.json');
   try {
     const saved = JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
-    settings = { ...DEFAULTS, ...saved, companion: { ...DEFAULTS.companion, ...(saved.companion || {}) } };
+    settings = { ...DEFAULTS, ...saved, companion: { ...DEFAULTS.companion, ...(saved.companion || {}) }, showcue: { ...DEFAULTS.showcue, ...(saved.showcue || {}) } };
   } catch (e) {
     settings = JSON.parse(JSON.stringify(DEFAULTS));
   }
@@ -54,7 +61,10 @@ function saveSettings() {
 const show = new ShowState();
 const sources = new SourceManager();
 const companion = new CompanionPusher();
+const showcue = new ShowCueLink();
 let api;
+let cueLinkResult = { links: {}, unlinkedCues: [], missing: [] };
+let lastFiredInfo = null; // { cue, item (index or -1), at }
 
 let operatorWin = null;
 let outputWin = null;
@@ -83,11 +93,62 @@ function applySheets(sheets) {
   signature = firstPass.columns.map(c => c.key).join('|');
   const overrides = settings.roleOverrides[signature];
   const parsed = overrides ? parseGrid(chosen.grid, overrides) : firstPass;
-  if (freshSource) { show.sheet = null; freshSource = false; }
+  if (freshSource) { show.sheet = null; freshSource = false; lastFiredInfo = null; }
+  relink(parsed.items);
   show.load(parsed);
 }
 
 function reparse() { if (lastSheets) applySheets(lastSheets); }
+
+// ---------- ShowCue ----------
+
+function relink(items = show.items) {
+  const cues = showcue.show ? showcue.show.cues : [];
+  cueLinkResult = linkCues(items, cues, settings.cueLinks[sourceKey()] || {}, { autoMatch: settings.showcue.autoMatch !== false });
+}
+
+function onCueFired(cue) {
+  let item = -1;
+  if (settings.showcue.follow && show.items.length) {
+    item = itemForCue(show.items, cueLinkResult.links, cue, show.index, settings.showcue.allowBack);
+    if (item >= 0) show.follow(item);
+    else {
+      // A cue linked to the current item while in standby starts the show
+      const cur = show.current;
+      const linkedHere = cur && (cueLinkResult.links[cur.id] || []).some(l => l.id === cue.id);
+      if (linkedHere) { item = show.index; if (!show.running) show.go(); }
+    }
+  }
+  lastFiredInfo = { cue: { id: cue.id, number: cue.number, name: cue.name }, item, at: Date.now() };
+  broadcast();
+}
+
+function itemIndexForCue(cue) {
+  if (!cue) return -1;
+  return show.items.findIndex(it => (cueLinkResult.links[it.id] || []).some(l => l.id === cue.id));
+}
+
+function showcueState() {
+  const snap = showcue.snapshot();
+  return {
+    status: snap.status,
+    title: snap.title,
+    lists: snap.lists,
+    cues: snap.cues,
+    standby: snap.standby ? { id: snap.standby.id, number: snap.standby.number, name: snap.standby.name, item: itemIndexForCue(snap.standby) } : null,
+    lastFired: lastFiredInfo
+  };
+}
+
+function networkUrls() {
+  const out = [];
+  for (const [name, addrs] of Object.entries(os.networkInterfaces())) {
+    for (const a of addrs || []) {
+      if (a.family === 'IPv4' && !a.internal) out.push({ name, url: `http://${a.address}:${settings.httpPort}/remote` });
+    }
+  }
+  return out;
+}
 
 // ---------- State broadcast ----------
 
@@ -102,19 +163,31 @@ function fullState() {
     companionStatus: companion.status,
     apiStatus: api ? api.status : null,
     outputOpen: !!outputWin,
-    roleOverridden: !!settings.roleOverrides[signature]
+    roleOverridden: !!settings.roleOverrides[signature],
+    showcue: showcueState(),
+    cueLinks: cueLinkResult,
+    web: { urls: networkUrls(), pinSet: !!settings.remotePin, clients: api ? api.webClientCount() : 0 },
+    serverNow: Date.now()
   };
+}
+
+// What browsers get: same as the windows, minus the PIN
+function webState() {
+  const st = fullState();
+  st.settings = { ...st.settings, remotePin: undefined, cueLinks: undefined, roleOverrides: undefined, sheetChoice: undefined, lastSource: undefined };
+  return st;
 }
 
 function broadcast() {
   const st = fullState();
   for (const w of [operatorWin, outputWin]) if (w && !w.isDestroyed()) w.webContents.send('app-state', st);
+  if (api) api.pushWebState(webState);
   pushCompanion();
 }
 
 function pushCompanion() {
   companion.update(buildVariables(show.snapshot(), Date.now(), {
-    prefix: settings.companion.prefix, details: settings.companion.details, use24h: settings.use24h
+    prefix: settings.companion.prefix, details: settings.companion.details, use24h: settings.use24h, links: cueLinkResult.links
   }));
 }
 
@@ -129,7 +202,7 @@ function apiState() {
     length: it.lengthSec !== null ? Timing.fmtDuration(it.lengthSec) : '',
     section: it.section || '',
     details: Object.fromEntries(snap.columns
-      .filter(c => c.key !== snap.roles.title && c.key !== snap.roles.time && c.key !== snap.roles.length)
+      .filter(c => c.key !== snap.roles.title && c.key !== snap.roles.time && c.key !== snap.roles.length && c.key !== snap.roles.cue)
       .map(c => [c.label, it.values[c.key]]))
   };
   return {
@@ -274,28 +347,52 @@ function setupIpc() {
   });
   ipcMain.handle('save-settings', async (e, patch) => {
     const before = JSON.stringify({ http: [settings.httpEnabled, settings.httpPort] });
-    settings = { ...settings, ...patch, companion: { ...settings.companion, ...(patch.companion || {}) } };
+    settings = { ...settings, ...patch, companion: { ...settings.companion, ...(patch.companion || {}) }, showcue: { ...settings.showcue, ...(patch.showcue || {}) } };
     saveSettings();
     if (JSON.stringify({ http: [settings.httpEnabled, settings.httpPort] }) !== before) await startApi();
     companion.configure(settings.companion);
+    showcue.configure(settings.showcue);
     sources.setPollSeconds(settings.googlePollSeconds);
+    relink();
+    broadcast();
+  });
+  ipcMain.handle('set-cue-link', (e, itemId, refs) => {
+    const key = sourceKey();
+    const m = { ...(settings.cueLinks[key] || {}) };
+    if (refs === null) delete m[itemId]; else m[itemId] = refs;
+    settings.cueLinks[key] = m;
+    saveSettings();
+    relink();
+    broadcast();
+  });
+  ipcMain.handle('clear-cue-links', () => {
+    delete settings.cueLinks[sourceKey()];
+    saveSettings();
+    relink();
     broadcast();
   });
   ipcMain.handle('variable-names', () => Object.keys(buildVariables(show.snapshot(), Date.now(), {
-    prefix: settings.companion.prefix, details: settings.companion.details
+    prefix: settings.companion.prefix, details: settings.companion.details, links: cueLinkResult.links
   })));
+  ipcMain.handle('open-url', (e, url) => { if (/^https?:\/\//.test(url)) shell.openExternal(url); });
   ipcMain.handle('show-template', () => {
     const p = templatePath();
     if (fs.existsSync(p)) shell.showItemInFolder(p);
     return p;
   });
-  ipcMain.handle('open-api-help', () => shell.openExternal(`http://127.0.0.1:${settings.httpPort}/`));
+  ipcMain.handle('open-api-help', () => shell.openExternal(`http://127.0.0.1:${settings.httpPort}/api`));
 }
 
 async function startApi() {
   if (!api) {
-    api = new HttpApi(runCommand, apiState);
+    api = new HttpApi(runCommand, apiState, {
+      webRoot: path.join(__dirname, '..'),
+      getWebState: webState,
+      pinOk: pin => !settings.remotePin || String(pin || '') === String(settings.remotePin),
+      pinSet: () => !!settings.remotePin
+    });
     api.on('status', broadcast);
+    api.on('clients', broadcast);
   }
   if (settings.httpEnabled) await api.start(settings.httpPort); else api.stop();
   broadcast();
@@ -336,7 +433,7 @@ function buildMenu() {
         { label: 'Restart Current Item Timer', click: () => runCommand('restart') },
         { label: 'Reset Show (back to standby)', click: () => runCommand('reset') },
         { type: 'separator' },
-        { label: 'Companion / HTTP API Help', click: () => shell.openExternal(`http://127.0.0.1:${settings.httpPort}/`) }
+        { label: 'Companion / HTTP API Help', click: () => shell.openExternal(`http://127.0.0.1:${settings.httpPort}/api`) }
       ]
     }
   ];
@@ -355,6 +452,11 @@ app.whenReady().then(async () => {
   sources.on('status', broadcast);
   companion.on('status', broadcast);
   companion.configure(settings.companion);
+  showcue.on('status', broadcast);
+  showcue.on('catalog', () => { relink(); broadcast(); });
+  showcue.on('standby', broadcast);
+  showcue.on('fired', onCueFired);
+  showcue.configure(settings.showcue);
 
   createOperator();
   await startApi();
@@ -368,6 +470,8 @@ app.whenReady().then(async () => {
 
   // Countdown changes every second: keep Companion in step
   setInterval(pushCompanion, 1000);
+  // Browsers re-sync their clocks against this computer now and then
+  setInterval(() => { if (api) api.pushWebState(webState); }, 10000);
 });
 
 app.on('window-all-closed', () => app.quit());

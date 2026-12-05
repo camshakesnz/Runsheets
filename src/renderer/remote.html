@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Runsheet">
+  <meta name="theme-color" content="#0b0d10">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+  <title>Runsheet</title>
+  <link rel="stylesheet" href="common.css">
+  <link rel="stylesheet" href="remote.css">
+</head>
+<body>
+  <header class="rbar">
+    <div class="rbar-left">
+      <span id="status" class="badge"></span>
+      <span id="pos" class="muted num"></span>
+      <span id="offset" class="badge"></span>
+    </div>
+    <div class="clock num" id="clock"></div>
+    <button id="lockBtn" class="lockbtn" title="Unlock GO / Back">🔒</button>
+  </header>
+
+  <div id="waiting" class="waiting">Connecting to Runsheet…</div>
+
+  <main class="rmain" id="main" hidden>
+    <section class="primary" id="primary">
+      <div class="sc-line" id="scLine" hidden></div>
+      <article class="card now" id="nowCard">
+        <div class="meta">
+          <span class="label">NOW</span>
+          <span id="nowSection" class="section"></span>
+          <span id="nowSched" class="muted num"></span>
+          <span id="nowCues" class="cues"></span>
+        </div>
+        <div class="now-row">
+          <h1 id="nowTitle" class="title"></h1>
+          <div class="timer">
+            <div id="countdown" class="countdown"></div>
+            <div id="countLabel" class="muted small"></div>
+          </div>
+        </div>
+        <div id="nowFields" class="fields"></div>
+      </article>
+
+      <article class="card next" id="nextCard">
+        <div class="meta">
+          <span class="label">NEXT</span>
+          <span id="nextSched" class="muted num"></span>
+          <span id="nextCues" class="cues"></span>
+        </div>
+        <h2 id="nextTitle" class="title2"></h2>
+        <div id="nextFields" class="fields"></div>
+      </article>
+      <div id="thenList" class="then"></div>
+    </section>
+
+    <aside class="overview" id="overview">
+      <div class="ov-head">
+        <span>RUNNING ORDER</span>
+        <button id="ovToggle" class="ovbtn">Show all</button>
+      </div>
+      <div id="ovList" class="ov-list"></div>
+    </aside>
+  </main>
+
+  <footer class="controls" id="controls" hidden>
+    <button id="btnBack" class="ctl back">◀&nbsp; BACK</button>
+    <button id="btnGo" class="ctl go">GO &nbsp;▶</button>
+  </footer>
+
+  <div class="modal" id="pinModal" hidden>
+    <form class="pin-box" id="pinForm">
+      <h2>Unlock controls</h2>
+      <p class="muted small" id="pinHelp">Enter the PIN set in Runsheet Display (Settings › iPad / browser) to get GO and Back buttons here.</p>
+      <input id="pinInput" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN">
+      <p class="error small" id="pinError"></p>
+      <div class="pin-actions">
+        <button type="button" id="pinCancel">Cancel</button>
+        <button type="submit" class="primary">Unlock</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="toast" id="toast" hidden></div>
+  <div class="offline" id="offline" hidden>Lost connection to the Runsheet computer – reconnecting…</div>
+
+  <script src="shared/timing.js"></script>
+  <script src="web-api.js"></script>
+  <script src="shared.js"></script>
+  <script src="remote.js"></script>
+</body>
+</html>

@@ -37,7 +37,7 @@ test('parses lengths', () => {
 test('loads the sample runsheet', async () => {
   const sheets = await readFile(path.join(__dirname, 'fixtures/Event_Test_Runsheet.xlsx'));
   const rs = parseGrid(sheets[0].grid);
-  assert.deepStrictEqual(rs.roles, { time: 'time', length: 'length_mins', title: 'item' });
+  assert.deepStrictEqual(rs.roles, { time: 'time', length: 'length_mins', cue: null, title: 'item' });
   assert.strictEqual(rs.items.length, 8);
   assert.strictEqual(rs.items[0].title, 'Stage Clear');
   assert.strictEqual(rs.items[0].schedStart, 16 * 60 + 30);

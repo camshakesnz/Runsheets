@@ -1,7 +1,7 @@
 /* global Shared, Timing */
 (function () {
   'use strict';
-  const { esc, itemTime, detailColumns, fieldsHtml, clockHtml, timerInfo, bindKeys } = Shared;
+  const { esc, itemTime, detailColumns, fieldsHtml, clockHtml, timerInfo, bindKeys, cueBadges, cueLabel } = Shared;
   const $ = id => document.getElementById(id);
   const api = window.runsheet;
   let st = null;
@@ -41,6 +41,16 @@
     const c = st.companionStatus;
     $('compStatus').className = 'chip ' + (!st.settings.companion.enabled ? '' : c.ok ? (c.missing && c.missing.length ? 'warn' : 'ok') : 'err');
     $('compStatus').textContent = st.settings.companion.enabled ? `Companion: ${c.message}` : 'Companion variables off';
+    const scOn = st.settings.showcue && st.settings.showcue.enabled;
+    const sc = st.showcue || {};
+    const scs = sc.status || {};
+    $('scStatus').className = 'chip ' + (!scOn ? '' : scs.connected ? 'ok' : 'err');
+    $('scStatus').textContent = !scOn ? 'ShowCue off' : scs.connected ? `ShowCue: ${sc.title || 'connected'} · ${(sc.cues || []).length} cues${st.settings.showcue.follow ? ' · following' : ''}` : `ShowCue: ${scs.message || 'connecting'}`;
+    $('btnLink').hidden = !scOn;
+    const web = st.web || {};
+    $('webStatus').className = 'chip ' + (web.clients ? 'ok' : '');
+    $('webStatus').textContent = web.clients ? `${web.clients} browser${web.clients > 1 ? 's' : ''} viewing` : '';
+    $('webStatus').hidden = !web.clients;
     const w = snap.warnings || [];
     $('warnings').hidden = !snap.hasSheet || !w.length;
     $('warnings').textContent = w.join(' · ') + ' (set it in ⚙ Settings)';
@@ -64,6 +74,18 @@
     const len = cur.lengthSec !== null ? Timing.fmtDuration(cur.lengthSec) : '';
     $('nowSched').textContent = [sched && `Scheduled ${sched}${cur.derivedStart ? '*' : ''}`, len && `Length ${len}${cur.derivedLength ? '*' : ''}`].filter(Boolean).join(' · ');
     $('nowTitle').textContent = cur.title;
+    $('nowCues').innerHTML = cueBadges(st, cur, true);
+
+    // ShowCue strip: what its GO will fire next and what it fired last
+    $('scStrip').hidden = !(scOn && scs.connected);
+    if (scOn && scs.connected) {
+      const sb = sc.standby;
+      $('scStandby').innerHTML = sb
+        ? `Standby <b>${esc(cueLabel(sb))}</b> ${sb.item >= 0 ? `<span class="muted">→ item ${sb.item + 1}</span>` : '<span class="muted">(not in runsheet)</span>'}`
+        : 'Standby: end of list';
+      const lf = sc.lastFired;
+      $('scFired').innerHTML = lf ? `· Last GO ${esc(cueLabel(lf.cue))} ${lf.item >= 0 ? `→ item ${lf.item + 1}` : '(not in runsheet)'}` : '';
+    }
     const opCols = detailColumns(st, 'operator');
     $('nowFields').innerHTML = fieldsHtml(cur, opCols);
 
@@ -75,6 +97,7 @@
         <div class="next-top">
           <span class="next-time num">${esc(itemTime(it, use24))}</span>
           <span class="next-title">${esc(it.title)}</span>
+          <span class="cues">${cueBadges(st, it, false)}</span>
           <span class="next-len num">${it.lengthSec !== null ? Timing.fmtDuration(it.lengthSec) : ''}</span>
         </div>
         <div class="fields">${fieldsHtml(it, opCols, { hideEmpty: true })}</div>
@@ -89,7 +112,7 @@
       const cls = i < snap.index ? 'done' : i === snap.index ? 'current' : i === snap.index + 1 ? 'next1' : '';
       html += `<div class="row-item ${cls}" data-i="${i}" title="Double-click to jump here">
         <span class="n num">${i + 1}</span><span class="t num">${esc(itemTime(it, use24))}</span>
-        <span class="ti">${esc(it.title)}</span><span class="l num">${it.lengthSec !== null ? Timing.fmtDuration(it.lengthSec) : ''}</span></div>`;
+        <span class="ti">${esc(it.title)}${((st.cueLinks.links || {})[it.id] || []).map(l => `<span class="q">Q${esc(l.number)}</span>`).join('')}</span><span class="l num">${it.lengthSec !== null ? Timing.fmtDuration(it.lengthSec) : ''}</span></div>`;
     });
     $('list').innerHTML = html;
     const curRow = $('list').querySelector('.current');
@@ -154,6 +177,15 @@
     $('compPort').value = s.companion.port;
     $('compPrefix').value = s.companion.prefix;
     $('compDetails').checked = s.companion.details !== false;
+    $('scEnabled').checked = !!s.showcue.enabled;
+    $('scHost').value = s.showcue.host;
+    $('scPort').value = s.showcue.port;
+    $('scFollow').checked = s.showcue.follow !== false;
+    $('scBack').checked = !!s.showcue.allowBack;
+    $('scAuto').checked = s.showcue.autoMatch !== false;
+    $('webUrls').innerHTML = ((st.web && st.web.urls) || []).map(u => `<a data-url="${esc(u.url)}">${esc(u.url)}</a>`).join('') || '<span class="muted small">No network found</span>';
+    $('webPin').value = s.remotePin || '';
+    $('webAhead').value = s.overviewAhead || 6;
     $('httpEnabled').checked = !!s.httpEnabled;
     $('httpPort').value = s.httpPort;
     $('baseUrl').textContent = `http://127.0.0.1:${s.httpPort}`;
@@ -197,12 +229,92 @@
     $('httpEnabled').onchange = http;
     $('httpPort').onchange = http;
     $('apiHelp').onclick = () => api.openApiHelp();
+    const scSave = () => save({ showcue: {
+      enabled: $('scEnabled').checked, host: $('scHost').value.trim() || '127.0.0.1', port: Number($('scPort').value) || 53001,
+      follow: $('scFollow').checked, allowBack: $('scBack').checked, autoMatch: $('scAuto').checked
+    } });
+    ['scEnabled', 'scHost', 'scPort', 'scFollow', 'scBack', 'scAuto'].forEach(id => { $(id).onchange = scSave; });
+    $('webPin').onchange = e => save({ remotePin: e.target.value.trim() });
+    $('webAhead').onchange = e => save({ overviewAhead: Math.max(2, Math.min(20, Number(e.target.value) || 6)) });
+    $('webUrls').onclick = e => { const a = e.target.closest('a[data-url]'); if (a) api.openUrl(a.dataset.url); };
     $('showTemplate').onclick = () => api.showTemplate();
     $('copyVars').onclick = async () => {
       await navigator.clipboard.writeText($('varList').textContent);
       $('copyVars').textContent = 'Copied';
       setTimeout(() => { $('copyVars').textContent = 'Copy variable names'; }, 1500);
     };
+  }
+
+  // ---------- Link cues ----------
+
+  function cueOptions(selectedId) {
+    const sc = st.showcue || {};
+    const lists = sc.lists && sc.lists.length ? sc.lists : [{ id: undefined, name: 'Cues' }];
+    return lists.map(l => {
+      const cues = (sc.cues || []).filter(c => (l.id === undefined || c.list === l.id) && (c.number || c.name));
+      if (!cues.length) return '';
+      const opts = cues.map(c => `<option value="${esc(c.id)}" ${c.id === selectedId ? 'selected' : ''}>${esc(cueLabel(c))}${c.top ? '' : ' (in a group)'}</option>`).join('');
+      return lists.length > 1 ? `<optgroup label="${esc(l.name)}">${opts}</optgroup>` : opts;
+    }).join('');
+  }
+
+  function renderLinks() {
+    if ($('linkModal').hidden || !st) return;
+    const sc = st.showcue || {};
+    const scs = sc.status || {};
+    $('linkSub').textContent = scs.connected ? `ShowCue show: ${sc.title || '(untitled)'} · ${(sc.cues || []).length} cues` : `Not connected to ShowCue: ${scs.message || ''}. Links typed in the runsheet still work once it connects.`;
+    const links = st.cueLinks.links || {};
+    let html = '';
+    let lastSection = null;
+    st.show.items.forEach((it, i) => {
+      if (it.section && it.section !== lastSection) html += `<tr class="sect"><td colspan="5">${esc(it.section)}</td></tr>`;
+      lastSection = it.section;
+      const ls = links[it.id];
+      const how = !ls ? 'none' : ls.length ? ls[0].how : 'manual';
+      const howText = { none: 'no cue', sheet: 'sheet', auto: 'suggested', manual: ls && !ls.length ? 'no cue (set)' : 'set here' }[how];
+      const sels = (ls && ls.length ? ls : [null]).map((l, k) => `<div class="selrow"><select data-item="${esc(it.id)}">
+          <option value="__auto" ${!l && how !== 'manual' ? 'selected' : ''}>${k === 0 ? '— automatic —' : '— remove —'}</option>
+          ${k === 0 ? `<option value="__none" ${how === 'manual' && !l ? 'selected' : ''}>No cue (advance by hand)</option>` : ''}
+          ${cueOptions(l && l.id)}
+        </select>${k === 0 ? `<button class="small" data-add="${esc(it.id)}" title="Link another cue to this item">+</button>` : ''}</div>`).join('');
+      html += `<tr class="${i === st.show.index ? 'current' : ''}"><td class="n num">${i + 1}</td><td class="t num">${esc(itemTime(it, st.settings.use24h))}</td>
+        <td class="ti">${esc(it.title)}${it.cueText ? ` <span class="muted small">(sheet: ${esc(it.cueText)})</span>` : ''}</td>
+        <td class="sel">${sels}</td><td><span class="how ${how === 'manual' && ls && !ls.length ? 'none' : how}">${howText}</span></td></tr>`;
+    });
+    $('linkRows').innerHTML = html;
+    const missing = st.cueLinks.missing || [];
+    $('linkMissing').textContent = missing.length ? `In the runsheet but not in ShowCue: ${missing.map(m => `${m.ref.toUpperCase()} (${m.title})`).join(', ')}` : '';
+    const unused = st.cueLinks.unlinkedCues || [];
+    $('linkUnused').textContent = unused.length ? `ShowCue cues not linked to any item (ignored when fired): ${unused.map(cueLabel).join(' · ')}` : '';
+  }
+
+  function rowRefs(itemId) {
+    const sels = [...document.querySelectorAll(`#linkRows select[data-item="${CSS.escape(itemId)}"]`)];
+    const first = sels[0] ? sels[0].value : '__auto';
+    if (first === '__auto' && sels.length === 1) return null;
+    if (first === '__none') return [];
+    const cues = (st.showcue && st.showcue.cues) || [];
+    return sels.map(s => cues.find(c => c.id === s.value)).filter(Boolean).map(c => ({ id: c.id, number: c.number }));
+  }
+
+  function bindLinks() {
+    $('btnLink').onclick = () => { $('linkModal').hidden = false; renderLinks(); };
+    $('linkClose').onclick = $('linkDone').onclick = () => { $('linkModal').hidden = true; };
+    $('linkReset').onclick = () => { if (confirm('Clear every link you set by hand for this runsheet?')) api.clearCueLinks(); };
+    $('linkRows').addEventListener('change', e => {
+      const sel = e.target.closest('select[data-item]');
+      if (sel) api.setCueLink(sel.dataset.item, rowRefs(sel.dataset.item));
+    });
+    $('linkRows').addEventListener('click', e => {
+      const b = e.target.closest('button[data-add]');
+      if (!b) return;
+      const id = b.dataset.add;
+      const cur = rowRefs(id) || ((st.cueLinks.links || {})[id] || []).map(l => ({ id: l.id, number: l.number }));
+      const cues = (st.showcue && st.showcue.cues) || [];
+      const used = new Set(cur.map(c => c.id));
+      const next = cues.find(c => !used.has(c.id));
+      if (next) api.setCueLink(id, [...cur, { id: next.id, number: next.number }]);
+    });
   }
 
   // ---------- Loading ----------
@@ -274,15 +386,17 @@
   // ---------- Start ----------
 
   bindKeys({
-    Escape: () => { $('settings').hidden = true; $('googleModal').hidden = true; }
+    Escape: () => { $('settings').hidden = true; $('googleModal').hidden = true; $('linkModal').hidden = true; }
   });
   bindSettings();
   bindLoading();
+  bindLinks();
   api.onState(s => {
     const colsChanged = !st || JSON.stringify(st.show.columns) !== JSON.stringify(s.show.columns) || JSON.stringify(st.show.roles) !== JSON.stringify(s.show.roles);
     st = s;
     render();
     if (!$('settings').hidden && colsChanged) fillSettings();
+    if (!$('linkModal').hidden && !(document.activeElement && document.activeElement.tagName === 'SELECT')) renderLinks();
   });
   api.getState().then(s => { st = s; render(); });
   setInterval(tick, 200);

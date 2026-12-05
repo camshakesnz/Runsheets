@@ -5,6 +5,7 @@
 const ROLE_PATTERNS = {
   time: [/^(start\s*)?time$/i, /^start$/i, /^(sched(uled)?\s*)?time\b/i, /\btime\s*\(?start/i, /^at$/i, /^when$/i, /\bstart\s*time\b/i, /\btime\b/i],
   length: [/^length\b/i, /^duration\b/i, /^dur\.?\b/i, /\blength\b/i, /\bduration\b/i, /^mins?\b/i, /^minutes\b/i, /^run\s*time\b/i, /^len\b/i],
+  cue: [/^(show\s*)?cues?$/i, /^cues?\s*(no\.?|nos\.?|#|numbers?|ref)$/i, /^q\s*(#|no\.?|nos?\.?)?$/i, /^showcue\b/i, /^sc\s*(cue|#)/i],
   title: [/^item$/i, /^item\b/i, /^segment\b/i, /^title\b/i, /^event\b/i, /^cue\s*name\b/i, /^what\b/i, /^programme\b/i, /^program\b/i, /^session\b/i, /^activity\b/i, /^description$/i]
 };
 
@@ -173,9 +174,9 @@ function findHeaderRow(grid) {
 }
 
 function detectRoles(columns) {
-  const roles = { time: null, length: null, title: null };
+  const roles = { time: null, length: null, cue: null, title: null };
   const used = new Set();
-  for (const role of ['length', 'time', 'title']) {
+  for (const role of ['length', 'time', 'cue', 'title']) {
     for (const p of ROLE_PATTERNS[role]) {
       const col = columns.find(c => !used.has(c.key) && p.test(c.label));
       if (col) { roles[role] = col.key; used.add(col.key); break; }
@@ -209,14 +210,14 @@ function parseGrid(grid, roleOverrides = {}) {
 
   const detected = detectRoles(columns);
   const roles = { ...detected };
-  for (const r of ['time', 'length', 'title']) {
+  for (const r of ['time', 'length', 'cue', 'title']) {
     if (roleOverrides[r] !== undefined) {
       roles[r] = roleOverrides[r] && columns.some(c => c.key === roleOverrides[r]) ? roleOverrides[r] : (roleOverrides[r] === '' ? null : roles[r]);
     }
   }
   if (!roles.title) {
     // first text-ish column that isn't time/length
-    const cand = columns.find(c => c.key !== roles.time && c.key !== roles.length);
+    const cand = columns.find(c => c.key !== roles.time && c.key !== roles.length && c.key !== roles.cue);
     roles.title = cand ? cand.key : null;
   }
   const colByKey = Object.fromEntries(columns.map(c => [c.key, c]));
@@ -244,13 +245,14 @@ function parseGrid(grid, roleOverrides = {}) {
     const values = {};
     columns.forEach((c, i) => { values[c.key] = texts[i]; });
     let title = roles.title ? values[roles.title] : '';
-    if (!title) title = columns.filter(c => c.key !== roles.time && c.key !== roles.length).map(c => values[c.key]).find(Boolean) || '(untitled)';
+    if (!title) title = columns.filter(c => c.key !== roles.time && c.key !== roles.length && c.key !== roles.cue).map(c => values[c.key]).find(Boolean) || '(untitled)';
 
     items.push({
       row: r + 1,
       title,
       section,
       timeText: roles.time ? values[roles.time] : '',
+      cueText: roles.cue ? values[roles.cue] : '',
       schedStart: clock, // minutes of day (as written), may be null
       lengthSec: len,
       values

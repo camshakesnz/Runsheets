@@ -21,7 +21,7 @@ Written for Companion 5, running on the same computer as Runsheet Display. If Co
 | `/api/output/toggle` | Open/close the output window (also `/show` and `/hide`) |
 | `/api/state` | Current state as JSON |
 
-To see the full list, open `http://127.0.0.1:8800/` in a browser while the app is running. You can change the port in ⚙ Settings → HTTP control.
+To see the full list, open `http://127.0.0.1:8800/api` in a browser while the app is running. If you've set a Remote PIN and Companion runs on a *different* computer, add `?pin=1234` to each path. You can change the port in ⚙ Settings → HTTP control.
 
 ## 2. Buttons that show the runsheet (custom variables)
 
@@ -46,6 +46,7 @@ The status bar at the bottom of the app shows whether Companion is connected. It
 | `rs_overrun` | `true` / `false`, handy for a red button feedback |
 | `rs_offset` | `+2:30` (behind) / `-1:00` (ahead) |
 | `rs_offset_text` | `2:30 behind` / `On time` / `1:00 ahead` |
+| `rs_current_cue`, `rs_next_cue` | ShowCue cue numbers linked to the current / next item, e.g. `B06` |
 | `rs_next`, `rs_next_time` | `Band One On`, `5:05pm` (`END` after the last item) |
 | `rs_next2`, `rs_next2_time`, `rs_next3`, `rs_next3_time` | the items after that |
 | `rs_cur_<column>` | the current item's detail columns, e.g. `rs_cur_audio_notes`, `rs_cur_lighting_notes` |

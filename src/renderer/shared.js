@@ -25,7 +25,7 @@
     const roles = st.show.roles || {};
     const vis = (st.settings && st.settings.columns) || {};
     return (st.show.columns || []).filter(c => {
-      if (c.key === roles.title || c.key === roles.time || c.key === roles.length) return false;
+      if (c.key === roles.title || c.key === roles.time || c.key === roles.length || c.key === roles.cue) return false;
       const v = vis[c.key];
       return !v || v[where] !== false;
     });
@@ -85,6 +85,7 @@
           if (extra[e.key]) { e.preventDefault(); extra[e.key](e); }
           return;
       }
+      if (document.querySelector('.modal:not([hidden])')) return; // a dialog is open
       e.preventDefault();
       if (e.repeat) return;
       const now = Date.now();
@@ -94,5 +95,13 @@
     });
   }
 
-  window.Shared = { esc, category, itemTime, detailColumns, fieldsHtml, clockHtml, timerInfo, bindKeys };
+  // ShowCue cue badges for an item: "Q 2", "Q B06 Band One walk on"
+  function cueBadges(st, item, withName) {
+    const links = (st.cueLinks && st.cueLinks.links && st.cueLinks.links[item.id]) || [];
+    return links.map(l => `<span class="cue ${l.how}" title="ShowCue cue ${esc(l.number)} ${esc(l.name)} (${l.how === 'auto' ? 'suggested by name' : l.how === 'sheet' ? 'from the runsheet' : 'linked by hand'})">Q ${esc(l.number || '–')}${withName && l.name ? ` <span class="nm">${esc(l.name)}</span>` : ''}</span>`).join('');
+  }
+
+  function cueLabel(c) { return c ? `${c.number ? c.number + ' · ' : ''}${c.name || ''}` : ''; }
+
+  window.Shared = { esc, category, itemTime, detailColumns, fieldsHtml, clockHtml, timerInfo, bindKeys, cueBadges, cueLabel };
 })();

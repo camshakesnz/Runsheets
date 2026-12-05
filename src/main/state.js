@@ -69,6 +69,16 @@ class ShowState extends EventEmitter {
     this.changed();
   }
 
+  // ShowCue fired a cue linked to item i: make it live now (starts the show if in standby)
+  follow(i) {
+    if (!this.items.length || i < 0 || i >= this.items.length) return;
+    if (i === this.index && this.running) return;
+    this.index = i;
+    this.running = true;
+    this.markLive(true);
+    this.changed();
+  }
+
   restartTimer() {
     if (!this.current) return;
     if (!this.running) this.running = true;

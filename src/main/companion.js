@@ -30,6 +30,13 @@ function buildVariables(snap, now, opts = {}) {
   set('offset', Timing.fmtOffsetSigned(t.offsetSec));
   set('offset_text', Timing.fmtOffset(t.offsetSec));
 
+  // ShowCue cue numbers linked to the current / next item
+  if (opts.links) {
+    const nums = it => (it && opts.links[it.id] ? opts.links[it.id].map(l => l.number).filter(Boolean).join(', ') : '');
+    set('current_cue', nums(cur));
+    set('next_cue', nums(items[snap.index + 1]));
+  }
+
   for (let n = 1; n <= 3; n++) {
     const it = items[snap.index + n] || null;
     const key = n === 1 ? 'next' : `next${n}`;
@@ -41,7 +48,7 @@ function buildVariables(snap, now, opts = {}) {
     const roles = snap.roles || {};
     const nxt = items[snap.index + 1] || null;
     for (const c of snap.columns || []) {
-      if (c.key === roles.title || c.key === roles.time || c.key === roles.length) continue;
+      if (c.key === roles.title || c.key === roles.time || c.key === roles.length || c.key === roles.cue) continue;
       set(`cur_${c.key}`, cur ? cur.values[c.key] : '');
       set(`next_${c.key}`, nxt ? nxt.values[c.key] : '');
     }

@@ -1,7 +1,7 @@
 {
   "name": "runsheet-display",
   "productName": "Runsheet Display",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Show-calling runsheet display: loads Excel/CSV/Google Sheets runsheets, shows current and upcoming items with clock, countdown and over/under. Controlled by keyboard or Bitfocus Companion.",
   "main": "src/main/main.js",
   "author": "Cameron Shakes <cameron@shakes.co.nz>",
