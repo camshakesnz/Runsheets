@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- Runsheet Display app icon: a running order with the live item highlighted and its countdown bar -->
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1f2530"/>
+      <stop offset="1" stop-color="#0b0d10"/>
+    </linearGradient>
+    <linearGradient id="live" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4f8ff7"/>
+      <stop offset="1" stop-color="#2563eb"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.07"/>
+      <stop offset="0.8" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="shadow" color-interpolation-filters="sRGB" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="14" stdDeviation="18" flood-color="#000" flood-opacity="0.35"/>
+    </filter>
+    <filter id="glow" color-interpolation-filters="sRGB" x="-20%" y="-40%" width="140%" height="180%">
+      <feDropShadow dx="0" dy="10" stdDeviation="16" flood-color="#2563eb" flood-opacity="0.55"/>
+    </filter>
+  </defs>
+
+  <!-- Tile (macOS icon grid: 824px body inside a 1024 canvas) -->
+  <g filter="url(#shadow)">
+    <rect x="100" y="100" width="824" height="824" rx="186" fill="url(#tile)"/>
+  </g>
+  <rect x="100" y="100" width="824" height="824" rx="186" fill="url(#sheen)"/>
+  <rect x="101.5" y="101.5" width="821" height="821" rx="184.5" fill="none" stroke="#ffffff" stroke-opacity="0.08" stroke-width="3"/>
+
+  <g transform="translate(0 22)">
+  <!-- Done item -->
+  <g opacity="0.45">
+    <rect x="212" y="232" width="118" height="56" rx="18" fill="#5c6573"/>
+    <rect x="358" y="232" width="330" height="56" rx="18" fill="#5c6573"/>
+  </g>
+
+  <!-- Live item -->
+  <g filter="url(#glow)">
+    <rect x="168" y="336" width="688" height="196" rx="46" fill="url(#live)"/>
+  </g>
+  <path d="M214 392 L262 424 L214 456 Z" fill="#ffffff"/>
+  <rect x="292" y="388" width="420" height="72" rx="24" fill="#ffffff"/>
+  <!-- countdown bar -->
+  <rect x="292" y="482" width="516" height="20" rx="10" fill="#ffffff" fill-opacity="0.28"/>
+  <rect x="292" y="482" width="330" height="20" rx="10" fill="#ffffff"/>
+
+  <!-- Next items -->
+  <rect x="212" y="590" width="118" height="56" rx="18" fill="#8b95a5"/>
+  <rect x="358" y="590" width="404" height="56" rx="18" fill="#c9d1dc"/>
+  <g opacity="0.7">
+    <rect x="212" y="694" width="118" height="56" rx="18" fill="#5c6573"/>
+    <rect x="358" y="694" width="300" height="56" rx="18" fill="#8b95a5"/>
+  </g>
+  </g>
+</svg>
